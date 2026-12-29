@@ -1,0 +1,33 @@
+name: build-270627
+on:
+  workflow_dispatch:
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Merge 270627 patch entry
+        run: |
+          cat > /tmp/entry.json <<'JSON'
+          {"version":"270627","targets":[{"identifier":"revoke-tip","binary":"Contents/Resources/wechat.dylib","entries":[{"arch":"arm64","addr":"4132638","expected":"60E600F9","asm":"7FE600F9"}]},{"identifier":"update","binary":"Contents/Resources/wechat.dylib","entries":[{"arch":"arm64","addr":"1f74a8","expected":"F85FBCA9","asm":"C0035FD6"},{"arch":"arm64","addr":"1f86f8","expected":"FFC305D1","asm":"C0035FD6"},{"arch":"arm64","addr":"1f885c","expected":"FF4301D1","asm":"C0035FD6"},{"arch":"arm64","addr":"1f8a64","expected":"F657BDA9","asm":"C0035FD6"},{"arch":"arm64","addr":"1fe7d4","expected":"00604039C0035FD6","asm":"00008052C0035FD6"},{"arch":"arm64","addr":"1fe7dc","expected":"02600039","asm":"C0035FD6"},{"arch":"arm64","addr":"1fe7e4","expected":"00644039C0035FD6","asm":"00008052C0035FD6"},{"arch":"arm64","addr":"1fe7ec","expected":"02640039","asm":"C0035FD6"}]}]}
+          JSON
+          python3 - <<'PY'
+          import json
+          entry=json.load(open('/tmp/entry.json'))
+          patches=json.load(open('patches.json'))
+          patches=[p for p in patches if p['version']!='270627']+[entry]
+          json.dump(patches,open('patches.json','w'),ensure_ascii=False,indent=2)
+          print('merged',len(patches))
+          PY
+      - name: Build CLI
+        run: swift build -c release --product wechat-antirecall
+      - name: Package
+        run: |
+          mkdir -p dist
+          cp .build/release/wechat-antirecall dist/
+          cp patches.json dist/
+          cd dist && zip -r ../wechat-antirecall-270627.zip .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: wechat-antirecall-270627
+          path: wechat-antirecall-270627.zip
